@@ -1,0 +1,55 @@
+# Mackey-Glass uses its current defaults.
+
+# Injection mode = amplitude, total qubits = 4, memory qubits = 1
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode amplitude --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode amplitude --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode amplitude --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode amplitude --n_qubits 4 --window 15
+
+# Injection mode = amplitude, total qubits = 5, memory qubits = 2
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode amplitude --n_qubits 5 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode amplitude --n_qubits 5 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode amplitude --n_qubits 5 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode amplitude --n_qubits 5 --window 15
+
+# Injection mode = amplitude, total qubits = 6, memory qubits = 3
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode amplitude --n_qubits 6 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode amplitude --n_qubits 6 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode amplitude --n_qubits 6 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/amplitude.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode amplitude --n_qubits 6 --window 15
+
+# Injection mode = phase, total qubits = 3, memory qubits = 1
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode phase --n_qubits 3 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode phase --n_qubits 3 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode phase --n_qubits 3 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode phase --n_qubits 3 --window 15
+
+# Injection mode = phase, total qubits = 4, memory qubits = 2
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode phase --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode phase --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode phase --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode phase --n_qubits 4 --window 15
+
+# Injection mode = phase, total qubits = 5, memory qubits = 3
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode phase --n_qubits 5 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode phase --n_qubits 5 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode phase --n_qubits 5 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/phase.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode phase --n_qubits 5 --window 15
+
+# Injection mode = bloch, total qubits = 2, memory qubits = 1
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode bloch --n_qubits 2 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode bloch --n_qubits 2 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode bloch --n_qubits 2 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode bloch --n_qubits 2 --window 15
+
+# Injection mode = bloch, total qubits = 3, memory qubits = 2
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode bloch --n_qubits 3 --window 15 
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode bloch --n_qubits 3 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode bloch --n_qubits 3 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode bloch --n_qubits 3 --window 15
+ 
+# Injection mode = bloch, total qubits = 4, memory qubits = 3
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables Z --inject_mode bloch --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables full --inject_mode bloch --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_zz --inject_mode bloch --n_qubits 4 --window 15
+python src/experiments/QRC.py mackey-glass --output_path "results/2- QRC Configurations (w=15)/bloch.csv" --n_points 3000 --train_end 2200 --val_end 2600 --observables local_pairs --inject_mode bloch --n_qubits 4 --window 15
