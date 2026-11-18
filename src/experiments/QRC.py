@@ -60,7 +60,7 @@ def add_common_arguments(
     dataset.add_argument("--h", type=float, default=h)
     dataset.add_argument("--stride", type=int, default=stride)
     dataset.add_argument("--in_channels", type=int, choices=(1, 2, 3), default=3)
-    dataset.add_argument("--out_channels", type=int, choices=(1, 2, 3), default=1)
+    dataset.add_argument("--out_channels", type=int, choices=(1, 2, 3), default=3)
     dataset.add_argument(
         "--repeat_first_channel",
         action="store_true",
@@ -71,15 +71,16 @@ def add_common_arguments(
     reservoir.add_argument("--n_qubits", type=int, default=4)
     reservoir.add_argument("--reservoir_t", type=float, default=0.3)
     reservoir.add_argument("--n_vnodes", type=int, default=2)
+    reservoir.add_argument("--washout_steps", type=int, default=150)
     reservoir.add_argument(
         "--observables",
         choices=("Z", "local_zz", "local_pairs", "full"),
-        default="full",
+        default="Z",
     )
     reservoir.add_argument(
         "--inject_mode",
         choices=("amplitude", "phase", "bloch"),
-        default="bloch",
+        default="amplitude",
     )
 
 
@@ -95,11 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
     lorenz = datasets.add_parser("lorenz", help="Use the Lorenz system")
     add_common_arguments(
         lorenz,
-        n_seeds=5,
+        n_seeds=20,
         window=5,
         horizon=10,
         h=0.01,
-        stride=4,
+        stride=1,
     )
     lorenz_dataset = lorenz.add_argument_group("Lorenz parameters")
     lorenz_dataset.add_argument("--sigma", type=float, default=10.0)
@@ -112,15 +113,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_common_arguments(
         mackey_glass,
-        n_seeds=3,
-        window=30,
-        horizon=25,
+        n_seeds=20,
+        window=5,
+        horizon=10,
         h=0.1,
         stride=10,
     )
     mackey_glass_dataset = mackey_glass.add_argument_group("Mackey-Glass parameters")
     mackey_glass_dataset.add_argument("--delay", type=int, default=25)
-    mackey_glass_dataset.add_argument("--coupling", type=float, default=0.05)
+    mackey_glass_dataset.add_argument("--coupling", type=float, default=0.025)
     mackey_glass_dataset.add_argument("--beta", type=float, default=0.2)
     mackey_glass_dataset.add_argument("--gamma", type=float, default=0.1)
     mackey_glass_dataset.add_argument("--power", type=float, default=10.0)
@@ -142,8 +143,8 @@ def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> 
         args.n_points - args.val_end,
     ):
         parser.error("horizon must fit inside both validation and test segments")
-    if args.train_end < 150 + args.window + args.horizon:
-        parser.error("train_end must cover washout (150), window and horizon")
+    if args.train_end < args.washout_steps + args.window + args.horizon:
+        parser.error(f"train_end must cover washout ({args.washout_steps}), window and horizon")
     if args.dataset == "mackey-glass" and (
         args.delay <= 0 or args.delay / args.h < 1
     ):
@@ -203,7 +204,7 @@ def initialize_qreservoir(
         inject_mode=args.inject_mode,
         readout=readout,
         washout_mode="discard",
-        washout_steps=150,
+        washout_steps=args.washout_steps,
         normalize_data=True,
         seed=seed,
     )
