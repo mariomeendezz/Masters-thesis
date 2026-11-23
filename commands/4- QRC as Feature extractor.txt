@@ -1,0 +1,15 @@
+# ########################
+# Hyperparameters search
+# ########################
+
+python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/NN.csv" --model NN --seeds 0 1 2 3 4
+python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/LSTM.csv" --model LSTM --seeds 0 1 2 3 4
+python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/iTransformer.csv" --model iTransformer --seeds 0 1 2 3 4
+
+# ########################
+# Final experiments
+# ########################
+
+python src/experiments/qrc_hybrid_final_evaluation.py mackey-glass --output_path "results/4- QRC as Feature extractor/NN.csv" --model NN --seeds 0 1 2 3 4
+python src/experiments/qrc_hybrid_final_evaluation.py mackey-glass --output_path "results/4- QRC as Feature extractor/LSTM.csv" --model LSTM --seeds 0 1 2 3 4
+python src/experiments/qrc_hybrid_final_evaluation.py mackey-glass --output_path "results/4- QRC as Feature extractor/iTransformer.csv" --model iTransformer --seeds 0 1 2 3 4
