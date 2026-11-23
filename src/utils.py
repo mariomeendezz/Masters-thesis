@@ -1,5 +1,6 @@
 import os
 import random
+import time
 from collections.abc import Callable, Sequence
 
 import torch
@@ -118,6 +119,7 @@ def append_hyperparameter_search_to_csv(
     search_summary: Sequence[dict[str, object]] | dict[str, object],
     overwrite_seed: bool = False,
     *,
+    metadata: dict[str, object] | None = None,
     window: int | None = None,
     horizon: int | None = None,
     qubits: int | None = None,
@@ -139,7 +141,7 @@ def append_hyperparameter_search_to_csv(
     if not rows:
         raise ValueError("search_summary is empty")
 
-    metadata = {}
+    metadata = dict(metadata or {})
     if window is not None:
         metadata["window"] = int(window)
     if horizon is not None:
@@ -158,6 +160,10 @@ def append_hyperparameter_search_to_csv(
                 "lr": float(row["lr"]),
                 "best_epoch": int(row["best_epoch"]),
                 "best_val_loss": float(row["best_val_loss"]),
+                "val_mae": float(row["val_mae"]),
+                "val_rmse": float(row["val_rmse"]),
+                "trainable_parameters": int(row["trainable_parameters"]),
+                "execution_time_seconds": float(row["execution_time_seconds"]),
             })
         except KeyError as exc:
             raise ValueError(f"Missing hyperparameter result field: {exc}") from exc
@@ -170,6 +176,10 @@ def append_hyperparameter_search_to_csv(
         "lr",
         "best_epoch",
         "best_val_loss",
+        "val_mae",
+        "val_rmse",
+        "trainable_parameters",
+        "execution_time_seconds",
     ]
     df = pd.DataFrame(records, columns=columns)
 
@@ -211,7 +221,10 @@ def append_hyperparameter_search_to_csv(
 
     df.to_csv(csv_path, index=False)
 
-def summarize_hyperparameter_search_csv(csv_path: str) -> pd.DataFrame:
+def summarize_hyperparameter_search_csv(
+    csv_path: str,
+    filters: dict[str, object] | None = None,
+) -> pd.DataFrame:
     """
     Summarize repeated hyperparameter searches.
 
@@ -225,6 +238,10 @@ def summarize_hyperparameter_search_csv(csv_path: str) -> pd.DataFrame:
         "lr",
         "best_epoch",
         "best_val_loss",
+        "val_mae",
+        "val_rmse",
+        "trainable_parameters",
+        "execution_time_seconds",
     ]
 
     if not os.path.exists(csv_path) or os.path.getsize(csv_path) == 0:
@@ -240,20 +257,39 @@ def summarize_hyperparameter_search_csv(csv_path: str) -> pd.DataFrame:
             f"Missing columns in {csv_path}: {', '.join(missing_columns)}"
         )
 
+    if filters:
+        df = df[_metadata_filter_mask(df, filters)].copy()
+        if df.empty:
+            raise ValueError("No hyperparameter-search rows match the requested setup")
+
+    result_columns = {
+        "seed",
+        "best_epoch",
+        "best_val_loss",
+        "val_mae",
+        "val_rmse",
+        "trainable_parameters",
+        "execution_time_seconds",
+    }
     group_columns = [
-        column
-        for column in ("window", "horizon", "qubits")
-        if column in df.columns
+        column for column in df.columns
+        if column not in result_columns
     ]
-    group_columns += ["dropout", "batch_size", "lr"]
 
     summary = (
         df
-        .groupby(group_columns, as_index=False)
+        .groupby(group_columns, as_index=False, dropna=False)
         .agg(
             mean_best_val_loss=("best_val_loss", "mean"),
             std_best_val_loss=("best_val_loss", "std"),
+            mean_val_mae=("val_mae", "mean"),
+            std_val_mae=("val_mae", "std"),
+            mean_val_rmse=("val_rmse", "mean"),
+            std_val_rmse=("val_rmse", "std"),
             mean_best_epoch=("best_epoch", "mean"),
+            trainable_parameters=("trainable_parameters", "first"),
+            mean_execution_time_seconds=("execution_time_seconds", "mean"),
+            total_execution_time_seconds=("execution_time_seconds", "sum"),
             n_runs=("seed", "nunique"),
         )
         .sort_values("mean_best_val_loss", ignore_index=True)
@@ -810,6 +846,42 @@ def evaluate_loss(
 
     return total_loss / n_samples
 
+
+def evaluate_regression_metrics(
+    model: torch.nn.Module,
+    loader: DataLoader,
+) -> dict[str, float]:
+    """Return aggregate MAE and RMSE over every target value in a loader."""
+    model.eval()
+
+    absolute_error_sum = 0.0
+    squared_error_sum = 0.0
+    n_values = 0
+
+    with torch.no_grad():
+        for xb, yb in loader:
+            prediction = model(xb)
+            target = yb.reshape(yb.shape[0], -1)
+
+            if prediction.shape != target.shape:
+                raise ValueError(
+                    "Model output and flattened target shapes do not match: "
+                    f"{tuple(prediction.shape)} != {tuple(target.shape)}"
+                )
+
+            error = prediction - target
+            absolute_error_sum += torch.abs(error).sum().item()
+            squared_error_sum += torch.square(error).sum().item()
+            n_values += error.numel()
+
+    if n_values == 0:
+        raise ValueError("Cannot evaluate metrics on an empty loader")
+
+    return {
+        "mae": absolute_error_sum / n_values,
+        "rmse": float(np.sqrt(squared_error_sum / n_values)),
+    }
+
 def train_with_config(
     lr: float,
     batch_size: int,
@@ -827,12 +899,18 @@ def train_with_config(
     validation state.
     """
     print(f"\nBatch size: {batch_size} | Learning rate: {lr} | Dropout: {dropout}")
+    start_time = time.perf_counter()
 
     # Same initialization for every learning rate
     reset_seeds(seed)
 
     # New model from scratch
     model = create_model(dropout)
+    trainable_parameters = sum(
+        parameter.numel()
+        for parameter in model.parameters()
+        if parameter.requires_grad
+    )
 
     # New optimizer for this model
     optimizer = torch.optim.AdamW(
@@ -894,11 +972,22 @@ def train_with_config(
                 f"Val loss: {val_loss:.3e}"
             )
 
+    if best_state is None:
+        raise RuntimeError("Training finished without producing a model state")
+
+    model.load_state_dict(best_state)
+    validation_metrics = evaluate_regression_metrics(model, val_loader)
+    execution_time_seconds = time.perf_counter() - start_time
+
     return {
         "lr": lr,
         "batch_size": batch_size,
         "dropout": dropout,
         "best_val_loss": best_val_loss,
+        "val_mae": validation_metrics["mae"],
+        "val_rmse": validation_metrics["rmse"],
+        "trainable_parameters": trainable_parameters,
+        "execution_time_seconds": execution_time_seconds,
         "best_state": best_state,
         "history": history,
         "best_epoch": int(np.argmin(history["Val loss"])) + 1
@@ -960,7 +1049,11 @@ def search_best_training_config(
                     "dropout": dropout,
                     "history": result["history"],
                     "best_epoch": result["best_epoch"],
-                    "best_val_loss": result["best_val_loss"]
+                    "best_val_loss": result["best_val_loss"],
+                    "val_mae": result["val_mae"],
+                    "val_rmse": result["val_rmse"],
+                    "trainable_parameters": result["trainable_parameters"],
+                    "execution_time_seconds": result["execution_time_seconds"],
                 })
 
                 # Keep the best result so far
@@ -982,7 +1075,10 @@ def search_best_training_config(
                     f"Batch size: {row['batch_size']} | "
                     f"Learning rate: {row['lr']} | "
                     f"Dropout: {row['dropout']} | "
-                    f"Best val loss: {row['best_val_loss']:.4e}"
+                    f"Best val loss: {row['best_val_loss']:.4e} | "
+                    f"Val MAE: {row['val_mae']:.4e} | "
+                    f"Val RMSE: {row['val_rmse']:.4e} | "
+                    f"Time: {row['execution_time_seconds']:.2f}s"
                 )
 
             print("\n" + 40 * "=")
@@ -991,6 +1087,10 @@ def search_best_training_config(
             print(f"Best dropout: {best_result['dropout']}")
             print(f"Best epoch: {best_result['best_epoch']}")
             print(f"Best validation loss: {best_result['best_val_loss']:.4e}")
+            print(f"Validation MAE: {best_result['val_mae']:.4e}")
+            print(f"Validation RMSE: {best_result['val_rmse']:.4e}")
+            print(f"Trainable parameters: {best_result['trainable_parameters']}")
+            print(f"Execution time: {best_result['execution_time_seconds']:.2f}s")
             print(40 * "=")
 
     return best_result, search_summary
