@@ -1,5 +1,3 @@
-"""Run QRC forecasting experiments on Lorenz or Mackey-Glass data."""
-
 import argparse
 import json
 import sys
@@ -29,10 +27,6 @@ RIDGE_VALUES = (1e-10, 1e-8, 1e-6, 1e-4, 1e-2, 1.0)
 
 def add_common_arguments(
     parser: argparse.ArgumentParser,
-    *,
-    n_seeds: int,
-    window: int,
-    horizon: int,
     h: float,
     stride: int,
 ) -> None:
@@ -47,16 +41,22 @@ def add_common_arguments(
             "and parent directories are created automatically."
         ),
     )
-    general.add_argument("--n_seeds", type=int, default=n_seeds)
+    general.add_argument("--n_seeds", type=int, default=20)
 
     context = parser.add_argument_group("context parameters")
-    context.add_argument("--window", type=int, default=window)
-    context.add_argument("--horizon", type=int, default=horizon)
+    context.add_argument("--window", type=int, default=5)
+    context.add_argument("--horizon", type=int, default=10)
 
     dataset = parser.add_argument_group("dataset parameters")
-    dataset.add_argument("--n_points", type=int, default=3000)
-    dataset.add_argument("--train_end", type=int, default=2200)
-    dataset.add_argument("--val_end", type=int, default=2600)
+    dataset.add_argument("--n_points", type=int, default=8000)
+    dataset.add_argument("--train_end", type=int, default=6000)
+    dataset.add_argument("--val_end", type=int, default=7000)
+    dataset.add_argument(
+        "--scale",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Scale the dataset using training data bounds (default: enabled)",
+    )
     dataset.add_argument("--h", type=float, default=h)
     dataset.add_argument("--stride", type=int, default=stride)
     dataset.add_argument("--in_channels", type=int, choices=(1, 2, 3), default=3)
@@ -96,9 +96,6 @@ def build_parser() -> argparse.ArgumentParser:
     lorenz = datasets.add_parser("lorenz", help="Use the Lorenz system")
     add_common_arguments(
         lorenz,
-        n_seeds=20,
-        window=5,
-        horizon=10,
         h=0.01,
         stride=1,
     )
@@ -113,9 +110,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     add_common_arguments(
         mackey_glass,
-        n_seeds=20,
-        window=5,
-        horizon=10,
         h=0.1,
         stride=10,
     )
@@ -129,26 +123,42 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+
 def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    # Dataset splits
     if not 0 < args.train_end < args.val_end < args.n_points:
         parser.error("require 0 < train_end < val_end < n_points")
-    if min(args.n_seeds, args.window, args.horizon, args.stride) <= 0:
-        parser.error("n_seeds, window, horizon and stride must be positive")
-    if args.n_qubits <= 0 or args.n_vnodes <= 0 or args.reservoir_t <= 0:
-        parser.error("n_qubits, n_vnodes and reservoir_t must be positive")
-    if args.h <= 0:
-        parser.error("h must be positive")
+    # General and forecasting parameters
+    if min(args.n_seeds, args.window, args.horizon) <= 0:
+        parser.error("n_seeds, window and horizon must be positive")
+    # Dataset generation parameters
+    if args.h <= 0 or args.stride <= 0:
+        parser.error("h and stride must be positive")
+    # Ensure enough samples for forecasting
     if args.horizon > min(
         args.val_end - args.train_end,
         args.n_points - args.val_end,
     ):
         parser.error("horizon must fit inside both validation and test segments")
+    # Reservoir parameters
+    if args.n_qubits <= 0 or args.n_vnodes <= 0 or args.reservoir_t <= 0:
+        parser.error("n_qubits, n_vnodes and reservoir_t must be positive")
+    if args.washout_steps < 0:
+        parser.error("washout_steps must be non-negative")
     if args.train_end < args.washout_steps + args.window + args.horizon:
-        parser.error(f"train_end must cover washout ({args.washout_steps}), window and horizon")
-    if args.dataset == "mackey-glass" and (
-        args.delay <= 0 or args.delay / args.h < 1
-    ):
-        parser.error("delay must be positive, with delay / h >= 1")
+        parser.error(
+            "train_end must cover washout, window and horizon"
+        )
+    # Dataset-specific parameters
+    if args.dataset == "lorenz":
+        if args.sigma <= 0 or args.beta <= 0:
+            parser.error("sigma and beta must be positive")
+    elif args.dataset == "mackey-glass":
+        if args.delay <= 0 or args.delay / args.h < 1:
+            parser.error("delay must be positive, with delay / h >= 1")
+        if min(args.beta, args.gamma, args.power) <= 0:
+            parser.error("beta, gamma and power must be positive")
+
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -162,19 +172,21 @@ def generate_dataset(args: argparse.Namespace) -> tuple[np.ndarray, np.ndarray]:
     if args.dataset == "lorenz":
         return generate_lorenz(
             n_points=args.n_points,
+            train_end=args.train_end,
             stride=args.stride,
             h=args.h,
             params=(args.sigma, args.rho, args.beta),
-            scale=False,
+            scale=args.scale,
         )
     return generate_mackey_glass(
         n_points=args.n_points,
+        train_end=args.train_end,
         stride=args.stride,
         h=args.h,
         delay=args.delay,
         coupling=args.coupling,
         params=(args.beta, args.gamma, args.power),
-        scale=False,
+        scale=args.scale,
     )
 
 
