@@ -740,18 +740,33 @@ class QuantumTransformerBlock(nn.Module):
         return x
 
 class iQTransformer_Model(nn.Module):
-    def __init__(self, 
-                window, 
-                horizon, 
-                dropout,
-                n_trfm_blocks=2,
-                embedding_dim=9,
-                ff_dim=12,
-                eps=1e-5
-        ):
+    def __init__(
+        self,
+        window: int,
+        horizon: int,
+        dropout: float,
+        in_channels: int = 3,
+        out_channels: int = 3,
+        n_trfm_blocks: int = 2,
+        embedding_dim: int = 9,
+        ff_dim: int = 12,
+        eps: float = 1e-5,
+    ):
         super().__init__()
 
+        if min(window, horizon, in_channels, out_channels) < 1:
+            raise ValueError(
+                "window, horizon, in_channels and out_channels must be positive"
+            )
+        if in_channels != out_channels:
+            raise ValueError(
+                "iQTransformer_Model requires in_channels == out_channels"
+            )
+
         self.eps = eps
+        self.horizon = horizon
+        self.in_channels = in_channels
+        self.out_channels = out_channels
 
         self.token_embedding = nn.Linear(
             window, 
@@ -804,6 +819,11 @@ class iQTransformer_Model(nn.Module):
 
     def forward(self, x):
         # x.shape = (batch, window_size, chanels)
+        if x.ndim != 3 or x.shape[2] != self.in_channels:
+            raise ValueError(
+                "x must have shape (batch, window, in_channels) with "
+                f"in_channels={self.in_channels}"
+            )
 
         x = x.transpose(1, 2) # (batch, chanels, window_size)
 
@@ -822,4 +842,4 @@ class iQTransformer_Model(nn.Module):
 
         x = x.transpose(1, 2) # (batch, horizon, chanels) 
 
-        return x.reshape(x.shape[0], -1)
+        return x.reshape(x.shape[0], self.horizon * self.out_channels)
