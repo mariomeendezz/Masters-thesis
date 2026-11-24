@@ -38,10 +38,6 @@ BATCH_SIZE_VALUES = (16, 32, 64)
 LR_VALUES = (5e-4, 1e-3, 5e-3)
 
 
-DROPOUT_VALUES = [0.3]
-BATCH_SIZE_VALUES = [64]
-LR_VALUES = [5e-3]
-
 MODEL_NAMES = ("NN", "LSTM", "iTransformer", "QNN", "QLSTM", "iQTransformer")
 
 

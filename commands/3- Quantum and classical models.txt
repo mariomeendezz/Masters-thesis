@@ -3,7 +3,7 @@
 # ########################
 
 # Classical models
-python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/NN.csv" --model NN --window 5 --horizon 10 --seeds 0 1 2 3 4 
+python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/NN.csv" --model NN --window 5 --horizon 10 --seeds 0 1 2 3 4
 python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/LSTM.csv" --model LSTM --window 5 --horizon 10 --seeds 0 1 2 3 4
 python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/iTransformer.csv" --model iTransformer --seeds 0 1 2 3 4
 
@@ -19,12 +19,14 @@ python src/summarize_hyper_search.py "results/3- Quantum and classical models/hy
 # Final experiments
 # ########################
 
+# Replace --n_seeds 20 with --seeds ... to choose the final seeds manually.
+
 # Classical models
-python src/experiments/forecasting_models_final_evaluation.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/NN.csv" --model NN --window 5 --horizon 10 --n_seeds 20
-python src/experiments/forecasting_models_final_evaluation.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/LSTM.csv" --model LSTM --window 5 --horizon 10 --n_seeds 20
-python src/experiments/forecasting_models_final_evaluation.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/iTransformer.csv" --model iTransformer --window 5 --horizon 10 --n_seeds 20
+python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/NN.csv" --output_path "results/3- Quantum and classical models/final_results/NN.csv" --n_seeds 20
+python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/LSTM.csv" --output_path "results/3- Quantum and classical models/final_results/LSTM.csv" --n_seeds 20
+python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/iTransformer.csv" --output_path "results/3- Quantum and classical models/final_results/iTransformer.csv" --n_seeds 20
 
 # Quantum models
-python src/experiments/forecasting_models_final_evaluation.py mackey-glass --output_path "results/3- Quantum and classical models/final_results/QNN.csv" --model QNN --window 5 --horizon 10 --n_seeds 20
-python src/experiments/forecasting_models_final_evaluation.py mackey-glass --output_path "results/3- Quantum and classical models/final_results/QLSTM.csv" --model QLSTM --window 5 --horizon 10 --n_seeds 20
-python src/experiments/forecasting_models_final_evaluation.py mackey-glass --output_path "results/3- Quantum and classical models/final_results/iQTransformer.csv" --model iQTransformer --window 5 --horizon 10 --n_seeds 20
+python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/QNN.csv" --output_path "results/3- Quantum and classical models/final_results/QNN.csv" --n_seeds 20
+python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/QLSTM.csv" --output_path "results/3- Quantum and classical models/final_results/QLSTM.csv" --n_seeds 20
+python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/iQTransformer.csv" --output_path "results/3- Quantum and classical models/final_results/iQTransformer.csv" --n_seeds 20
