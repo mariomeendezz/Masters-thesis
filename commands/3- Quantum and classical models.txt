@@ -19,8 +19,6 @@ python src/summarize_hyper_search.py "results/3- Quantum and classical models/hy
 # Final experiments
 # ########################
 
-# Replace --n_seeds 20 with --seeds ... to choose the final seeds manually.
-
 # Classical models
 python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/NN.csv" --output_path "results/3- Quantum and classical models/final_results/NN.csv" --n_seeds 20
 python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/LSTM.csv" --output_path "results/3- Quantum and classical models/final_results/LSTM.csv" --n_seeds 20
@@ -30,3 +28,6 @@ python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_c
 python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/QNN.csv" --output_path "results/3- Quantum and classical models/final_results/QNN.csv" --n_seeds 20
 python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/QLSTM.csv" --output_path "results/3- Quantum and classical models/final_results/QLSTM.csv" --n_seeds 20
 python src/experiments/forecasting_models_final_evaluation.py --hyperparameter_csv "results/3- Quantum and classical models/hyperparameters_search/iQTransformer.csv" --output_path "results/3- Quantum and classical models/final_results/iQTransformer.csv" --n_seeds 20
+
+# Summary
+python src/summarize_results.py "results/3- Quantum and classical models/final_results"

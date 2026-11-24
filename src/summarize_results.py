@@ -11,6 +11,7 @@ import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+OUTPUT_FILENAME = "summarie.csv"
 
 REQUIRED_COLUMNS = {
     "seed",
@@ -37,19 +38,12 @@ def resolve_project_path(path: Path) -> Path:
     return (PROJECT_ROOT / path).resolve()
 
 
-def same_path(left: Path, right: Path) -> bool:
-    """Compare resolved paths using the platform's case-sensitivity rules."""
-    return os.path.normcase(str(left.resolve())) == os.path.normcase(
-        str(right.resolve())
-    )
-
-
-def load_final_results(results_dir: Path, output_path: Path) -> pd.DataFrame:
-    """Load all final-result CSV files, excluding the requested output file."""
+def load_final_results(results_dir: Path) -> pd.DataFrame:
+    """Load all final-result CSV files, excluding ``summarie.csv``."""
     csv_paths = [
         csv_path
         for csv_path in sorted(results_dir.glob("*.csv"))
-        if not same_path(csv_path, output_path)
+        if csv_path.name.casefold() != OUTPUT_FILENAME.casefold()
     ]
     if not csv_paths:
         raise ValueError(f"No final-result CSV files found in {results_dir}")
@@ -175,20 +169,17 @@ def summarize_results(results: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame.from_records(records, columns=output_columns)
 
 
-def summarize_directory(results_dir: Path, output_path: Path) -> Path:
-    """Summarize a directory of per-seed result CSVs into ``output_path``."""
+def summarize_directory(results_dir: Path) -> Path:
+    """Create ``summarie.csv`` alongside a directory's per-seed results."""
     results_dir = resolve_project_path(results_dir)
-    output_path = resolve_project_path(output_path)
 
     if not results_dir.is_dir():
         raise ValueError(f"Final-results directory not found: {results_dir}")
-    if output_path.suffix.casefold() != ".csv":
-        raise ValueError(f"Output path must be a CSV file: {output_path}")
 
-    results = load_final_results(results_dir, output_path)
+    results = load_final_results(results_dir)
     summary = summarize_results(results)
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path = results_dir / OUTPUT_FILENAME
     temporary_path = output_path.with_name(f".{output_path.name}.tmp")
     try:
         summary.to_csv(temporary_path, index=False)
@@ -209,19 +200,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "results_dir",
         type=Path,
-        help="Directory containing the final per-seed model CSV files",
-    )
-    parser.add_argument(
-        "output_path",
-        type=Path,
-        help="Destination CSV for the one-row-per-model summary",
+        help=(
+            "Directory containing the final per-seed model CSV files. "
+            "The summary is saved there as summarie.csv."
+        ),
     )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    output_path = summarize_directory(args.results_dir, args.output_path)
+    output_path = summarize_directory(args.results_dir)
     print(f"Saved final-results summary: {output_path}")
 
 
