@@ -1,0 +1,1 @@
+seed,model,window,horizon,dataset,n_points,train_end,val_end,h,delay,coupling,beta,gamma,power,sigma,rho,stride,in_channels,repeat_first_channel,out_channels,scale,epochs,patience,dropout,batch_size,lr,best_epoch,best_val_loss,val_mae,val_rmse,trainable_parameters,execution_time_seconds

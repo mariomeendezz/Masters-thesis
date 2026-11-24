@@ -36,6 +36,12 @@ from utils import (
 DROPOUT_VALUES = (0.0, 0.1, 0.2)
 BATCH_SIZE_VALUES = (16, 32, 64)
 LR_VALUES = (5e-4, 1e-3, 5e-3)
+
+
+DROPOUT_VALUES = [0.3]
+BATCH_SIZE_VALUES = [64]
+LR_VALUES = [5e-3]
+
 MODEL_NAMES = ("NN", "LSTM", "iTransformer", "QNN", "QLSTM", "iQTransformer")
 
 
@@ -343,8 +349,6 @@ def main(argv: list[str] | None = None) -> None:
         str(csv_path),
         filters=metadata,
     )
-    print("\nBest mean validation configurations:")
-    print(summary.head(10).to_string(index=False))
     print(f"\nRaw search results saved to: {csv_path}")
 
 
