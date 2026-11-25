@@ -217,7 +217,7 @@ def initialize_qreservoir(
         readout=readout,
         washout_mode="discard",
         washout_steps=args.washout_steps,
-        normalize_data=True,
+        normalize_data=not args.scale,
         seed=seed,
     )
 

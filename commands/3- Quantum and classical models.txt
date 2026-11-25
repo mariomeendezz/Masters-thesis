@@ -2,15 +2,19 @@
 # Hyperparameters search
 # ########################
 
+# Shared protocol for sections 3 and 4
+# Coupled Mackey-Glass, 8000 points, split boundaries at 6000 and 7000.
+# Fit MinMax on training only. Start model input windows at step 150 in both sections.
+
 # Classical models
-python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/NN.csv" --model NN --window 5 --horizon 10 --seeds 0 1 2 3 4
-python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/LSTM.csv" --model LSTM --window 5 --horizon 10 --seeds 0 1 2 3 4
-python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/iTransformer.csv" --model iTransformer --seeds 0 1 2 3 4
+python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/NN.csv" --model NN --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
+python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/LSTM.csv" --model LSTM --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
+python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/iTransformer.csv" --model iTransformer --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
 
 # Quantum models
-python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/QNN.csv" --model QNN --window 5 --horizon 10 --seeds 0 1 2 3 4
-python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/QLSTM.csv" --model QLSTM --window 5 --horizon 10 --seeds 0 1 2 3 4
-python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/iQTransformer.csv" --model iQTransformer --window 5 --horizon 10 --seeds 0 1 2 3 4
+python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/QNN.csv" --model QNN --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
+python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/QLSTM.csv" --model QLSTM --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
+python src/experiments/forecasting_models_hyperparameter_search.py mackey-glass --output_path "results/3- Quantum and classical models/hyperparameters_search/iQTransformer.csv" --model iQTransformer --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
 
 # Summary
 python src/summarize_hyper_search.py "results/3- Quantum and classical models/hyperparameters_search" --top-n 5

@@ -2,14 +2,27 @@
 # Hyperparameters search
 # ########################
 
-python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/NN.csv" --model NN --seeds 0 1 2 3 4
-python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/LSTM.csv" --model LSTM --seeds 0 1 2 3 4
-python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/iTransformer.csv" --model iTransformer --seeds 0 1 2 3 4
+# Shared protocol for sections 3 and 4
+# Coupled Mackey-Glass, 8000 points, split boundaries at 6000 and 7000.
+# Fit MinMax on training only. Start model input windows at step 150 in both sections.
+# The reservoir uses the preceding 150 steps for washout.
+
+# Classical models
+python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/hyperparameters_search/NN.csv" --model NN --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
+python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/hyperparameters_search/LSTM.csv" --model LSTM --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
+python src/experiments/qrc_hybrid_hyperparameter_search.py mackey-glass --output_path "results/4- QRC as Feature extractor/hyperparameters_search/iTransformer.csv" --model iTransformer --window 5 --horizon 10 --washout_steps 150 --seeds 0 1 2 3 4
+
+# Summary
+python src/summarize_hyper_search.py "results/4- QRC as Feature extractor/hyperparameters_search" --top-n 5
 
 # ########################
 # Final experiments
 # ########################
 
-python src/experiments/qrc_hybrid_final_evaluation.py mackey-glass --output_path "results/4- QRC as Feature extractor/NN.csv" --model NN --seeds 0 1 2 3 4
-python src/experiments/qrc_hybrid_final_evaluation.py mackey-glass --output_path "results/4- QRC as Feature extractor/LSTM.csv" --model LSTM --seeds 0 1 2 3 4
-python src/experiments/qrc_hybrid_final_evaluation.py mackey-glass --output_path "results/4- QRC as Feature extractor/iTransformer.csv" --model iTransformer --seeds 0 1 2 3 4
+# Classical models
+python src/experiments/qrc_hybrid_final_evaluation.py --hyperparameter_csv "results/4- QRC as Feature extractor/hyperparameters_search/NN.csv" --output_path "results/4- QRC as Feature extractor/final_results/NN.csv" --n_seeds 20
+python src/experiments/qrc_hybrid_final_evaluation.py --hyperparameter_csv "results/4- QRC as Feature extractor/hyperparameters_search/LSTM.csv" --output_path "results/4- QRC as Feature extractor/final_results/LSTM.csv" --n_seeds 20
+python src/experiments/qrc_hybrid_final_evaluation.py --hyperparameter_csv "results/4- QRC as Feature extractor/hyperparameters_search/iTransformer.csv" --output_path "results/4- QRC as Feature extractor/final_results/iTransformer.csv" --n_seeds 20
+
+# Summary
+python src/summarize_results.py "results/4- QRC as Feature extractor/final_results"

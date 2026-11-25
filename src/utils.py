@@ -1,7 +1,9 @@
+import argparse
 import os
 import random
 import time
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 import torch
 import matplotlib.pyplot as plt
@@ -15,6 +17,18 @@ from sklearn.preprocessing import MinMaxScaler
 # ==================================
 # GENERAL UTILITIES
 # ==================================
+
+def validate_seed_arguments(args: argparse.Namespace) -> None:
+    """Validate the automatic count or the explicit list of experiment seeds."""
+    if args.seeds is None:
+        if args.n_seeds <= 0:
+            raise ValueError("n_seeds must be positive")
+        return
+    if any(seed < 0 for seed in args.seeds):
+        raise ValueError("all seeds must be non-negative")
+    if len(set(args.seeds)) != len(args.seeds):
+        raise ValueError("seeds cannot contain duplicates")
+
 
 def reset_seeds(seed: int) -> None:
     """
@@ -99,6 +113,8 @@ def get_next_hyperparameter_seed(
         return 0
 
     df = pd.read_csv(csv_path)
+    if df.empty:
+        return 0
 
     if "seed" not in df.columns:
         raise ValueError(f"Missing 'seed' column in {csv_path}")
@@ -189,12 +205,19 @@ def append_hyperparameter_search_to_csv(
 
     if os.path.exists(csv_path) and os.path.getsize(csv_path) > 0:
         stored_df = pd.read_csv(csv_path)
+        if stored_df.empty:
+            # A header-only output can be initialized with the current schema.
+            stored_df = df.iloc[:0]
         missing_columns = [column for column in columns if column not in stored_df.columns]
+        extra_columns = [column for column in stored_df.columns if column not in columns]
 
-        if missing_columns:
-            raise ValueError(
-                f"Missing columns in {csv_path}: {', '.join(missing_columns)}"
-            )
+        if missing_columns or extra_columns:
+            differences = []
+            if missing_columns:
+                differences.append(f"missing columns: {', '.join(missing_columns)}")
+            if extra_columns:
+                differences.append(f"unexpected columns: {', '.join(extra_columns)}")
+            raise ValueError(f"Incompatible schema in {csv_path} ({'; '.join(differences)})")
 
         stored_seeds = pd.to_numeric(stored_df["seed"], errors="coerce")
         seed_mask = stored_seeds == int(seed)
@@ -297,6 +320,197 @@ def summarize_hyperparameter_search_csv(
     summary["selected_epoch"] = summary["mean_best_epoch"].round().astype(int)
 
     return summary
+
+def python_value(value: object) -> object:
+    """Convert pandas/NumPy scalar values into CSV-friendly Python values."""
+    if pd.isna(value):
+        return None
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def integer_value(
+    values: dict[str, object],
+    name: str,
+    *,
+    minimum: int = 1,
+) -> int:
+    """Read one finite integer-valued field from a selected configuration."""
+    value = values.get(name)
+    if value is None or pd.isna(value):
+        raise ValueError(f"Missing integer field '{name}' in hyperparameter CSV")
+
+    number = float(value)
+    if not np.isfinite(number):
+        raise ValueError(f"Invalid integer field '{name}': {value}")
+    integer = int(number)
+    if not np.isclose(number, integer):
+        raise ValueError(f"Invalid integer field '{name}': {value}")
+    if integer < minimum:
+        raise ValueError(f"'{name}' must be at least {minimum}, got {integer}")
+    return integer
+
+
+def float_value(
+    values: dict[str, object],
+    name: str,
+    *,
+    minimum: float | None = None,
+) -> float:
+    """Read one finite floating-point field from a selected configuration."""
+    value = values.get(name)
+    if value is None or pd.isna(value):
+        raise ValueError(f"Missing numeric field '{name}' in hyperparameter CSV")
+
+    number = float(value)
+    if not np.isfinite(number):
+        raise ValueError(f"Invalid numeric field '{name}': {value}")
+    if minimum is not None and number < minimum:
+        raise ValueError(f"'{name}' must be at least {minimum}, got {number}")
+    return number
+
+
+def boolean_value(values: dict[str, object], name: str) -> bool:
+    """Parse a strict boolean field without treating the string 'False' as true."""
+    value = values.get(name)
+    if isinstance(value, (bool, np.bool_)):
+        return bool(value)
+    if isinstance(value, (int, np.integer)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, (float, np.floating)) and value in (0.0, 1.0):
+        return bool(int(value))
+    if isinstance(value, str):
+        normalized = value.strip().casefold()
+        if normalized in {"true", "1"}:
+            return True
+        if normalized in {"false", "0"}:
+            return False
+    raise ValueError(f"Invalid boolean field '{name}': {value}")
+
+
+def validate_integer_series(
+    values: pd.Series,
+    name: str,
+    *,
+    minimum: int,
+) -> pd.Series:
+    """Validate and return one integer-valued search-result column."""
+    numeric = pd.to_numeric(values, errors="coerce")
+    if numeric.isna().any() or not np.isfinite(numeric.to_numpy(dtype=float)).all():
+        raise ValueError(f"Column '{name}' contains missing or invalid values")
+    rounded = numeric.round()
+    if not np.allclose(numeric.to_numpy(dtype=float), rounded.to_numpy(dtype=float)):
+        raise ValueError(f"Column '{name}' must contain integer values")
+    if (rounded < minimum).any():
+        raise ValueError(f"Column '{name}' must contain values >= {minimum}")
+    return rounded.astype(int)
+
+
+def series_matches_value(series: pd.Series, value: object) -> np.ndarray:
+    """Compare one stored metadata column with its selected scalar value."""
+    if value is None or pd.isna(value):
+        return series.isna().to_numpy()
+    if isinstance(value, (bool, np.bool_)):
+        parsed = []
+        for item in series:
+            try:
+                parsed.append(boolean_value({"value": item}, "value"))
+            except ValueError:
+                parsed.append(None)
+        return np.asarray([item is value for item in parsed], dtype=bool)
+    if isinstance(value, (int, float, np.integer, np.floating)):
+        numeric = pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
+        return np.isclose(numeric, float(value), equal_nan=False)
+    return (series.astype(str) == str(value)).to_numpy()
+
+
+def read_results_csv(path: Path, required_columns: set[str]) -> pd.DataFrame:
+    """Read a nonempty results table and check its required columns."""
+    if not path.is_file() or path.stat().st_size == 0:
+        raise ValueError(f"Results CSV not found or empty: {path}")
+    results = pd.read_csv(path)
+    if results.empty:
+        raise ValueError(f"Results CSV has no result rows: {path}")
+    missing = required_columns - set(results.columns)
+    if missing:
+        raise ValueError(f"Missing columns in {path}: {', '.join(sorted(missing))}")
+    return results
+
+
+def summarize_validation_runs(
+    results: pd.DataFrame,
+    config_columns: list[str],
+) -> tuple[pd.DataFrame, list[int]]:
+    """Aggregate validation runs with one row per seed and a matched seed set."""
+    results = results.copy()
+    results["seed"] = validate_integer_series(results["seed"], "seed", minimum=0)
+    results["best_epoch"] = validate_integer_series(results["best_epoch"], "best_epoch", minimum=1)
+    losses = pd.to_numeric(results["best_val_loss"], errors="coerce")
+    if not np.isfinite(losses).all() or losses.lt(0).any():
+        raise ValueError("Column 'best_val_loss' contains invalid values")
+    results["best_val_loss"] = losses
+
+    if results.duplicated(subset=["seed", *config_columns]).any():
+        raise ValueError("Duplicate seed/configuration rows found in search CSV")
+    seeds = sorted(results["seed"].unique().tolist())
+    summary = results.groupby(config_columns, as_index=False, dropna=False).agg(
+        mean_best_val_loss=("best_val_loss", "mean"),
+        std_best_val_loss=("best_val_loss", "std"),
+        mean_best_epoch=("best_epoch", "mean"),
+        search_n_seeds=("seed", "nunique"),
+    )
+    if not summary["search_n_seeds"].eq(len(seeds)).all():
+        raise ValueError("Each hyperparameter configuration must have the same search seeds")
+    return summary, seeds
+
+
+def read_seed_results(
+    path: Path,
+    metadata: dict[str, object],
+    metric_columns: Sequence[str],
+) -> pd.DataFrame:
+    """Read per-seed results and validate the schema and experiment metadata."""
+    columns = ["seed", *metadata, *metric_columns]
+    if not path.is_file() or path.stat().st_size == 0:
+        return pd.DataFrame(columns=columns)
+    stored = pd.read_csv(path)
+    if stored.empty:
+        return pd.DataFrame(columns=columns)
+    if set(stored.columns) != set(columns):
+        raise ValueError(f"CSV columns in {path} do not match the results schema")
+
+    for name, value in metadata.items():
+        if not series_matches_value(stored[name], value).all():
+            raise ValueError(f"Existing results in {path} use a different '{name}'")
+    stored = stored[columns].copy()
+    stored["seed"] = validate_integer_series(stored["seed"], "seed", minimum=0)
+    if stored["seed"].duplicated().any():
+        raise ValueError(f"Duplicate seeds in {path}")
+    return stored
+
+
+def append_seed_result(
+    path: Path,
+    seed: int,
+    metadata: dict[str, object],
+    metrics: dict[str, object],
+) -> None:
+    """Write a completed seed atomically, rejecting duplicates."""
+    stored = read_seed_results(path, metadata, tuple(metrics))
+    if seed in stored["seed"].values:
+        raise ValueError(f"Seed {seed} is already stored in {path}")
+
+    row = pd.DataFrame([{"seed": seed, **metadata, **metrics}])
+    output = pd.concat([stored, row], ignore_index=True) if not stored.empty else row
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.tmp")
+    try:
+        output.to_csv(temporary, index=False)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
 
 def sigmoid(
     x:float,
@@ -544,6 +758,41 @@ def generate_plot_mackey_glass(
 # TIME SERIES DATA PREPARATION
 # ==================================
 
+def validate_forecast_context(args: argparse.Namespace) -> None:
+    """Validate dataset and window settings before preparing either input type."""
+    if not 0 < args.train_end < args.val_end < args.n_points:
+        raise ValueError("Require 0 < train_end < val_end < n_points")
+    if min(args.window, args.horizon) <= 0:
+        raise ValueError("window and horizon must be positive")
+    if not np.isfinite(args.h) or args.h <= 0 or args.stride <= 0:
+        raise ValueError("h must be positive and finite, and stride must be positive")
+    if args.in_channels not in (1, 2, 3) or args.out_channels not in (1, 2, 3):
+        raise ValueError("in_channels and out_channels must be between 1 and 3")
+    if args.horizon > min(
+        args.val_end - args.train_end,
+        args.n_points - args.val_end,
+    ):
+        raise ValueError("horizon must fit inside validation and test segments")
+    if args.washout_steps < 0:
+        raise ValueError("washout_steps must be non-negative")
+    if args.train_end < args.washout_steps + args.window + args.horizon:
+        raise ValueError("train_end must cover washout, window and horizon")
+
+    if args.dataset == "lorenz":
+        if args.sigma <= 0 or args.beta <= 0:
+            raise ValueError("Lorenz sigma and beta must be positive")
+    else:
+        if args.delay <= 0 or args.delay / args.h < 1:
+            raise ValueError("Mackey-Glass requires positive delay and delay / h >= 1")
+        if min(args.beta, args.gamma, args.power) <= 0:
+            raise ValueError("Mackey-Glass beta, gamma and power must be positive")
+
+def select_input_channels(args: argparse.Namespace, dataset: np.ndarray) -> np.ndarray:
+    if args.repeat_first_channel:
+        return np.repeat(dataset[:, :1], args.in_channels, axis=1)
+    return dataset[:, :args.in_channels]
+
+
 def create_sequences(
     x_data: np.ndarray,
     y_data: np.ndarray,
@@ -644,6 +893,39 @@ def create_split_tensors(
             ) / feature_std
 
     return tensors
+
+def create_final_split_tensors(
+    x_data: np.ndarray,
+    y_data: np.ndarray,
+    window: int,
+    horizon: int,
+    val_end: int,
+    target_offset: int = 0,
+) -> dict[str, torch.Tensor]:
+    """Split aligned forecast windows into train+validation and test tensors."""
+    x_all, y_all, target_start = create_sequences(
+        x_data=x_data,
+        y_data=y_data,
+        window=window,
+        horizon=horizon,
+        target_offset=target_offset,
+    )
+    target_end = target_start + horizon
+    train_val_mask = target_end <= val_end
+    test_mask = (target_start >= val_end) & (target_end <= len(y_data))
+
+    if not train_val_mask.any():
+        raise ValueError("No train+validation sequences were generated")
+    if not test_mask.any():
+        raise ValueError("No test sequences were generated")
+
+    return {
+        "x_train_val": torch.from_numpy(x_all[train_val_mask]).float(),
+        "y_train_val": torch.from_numpy(y_all[train_val_mask]).float(),
+        "x_test": torch.from_numpy(x_all[test_mask]).float(),
+        "y_test": torch.from_numpy(y_all[test_mask]).float(),
+    }
+
 
 def create_tensor_loader(
     x_tensor: torch.Tensor,
