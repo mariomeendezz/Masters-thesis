@@ -11,6 +11,7 @@ DEFAULT_SEARCH_DIR = (
     PROJECT_ROOT
     / "results"
     / "3- Quantum and classical models"
+    / "horizon_10"
     / "hyperparameters_search"
 )
 OUTPUT_FILENAME = "summarie.csv"
