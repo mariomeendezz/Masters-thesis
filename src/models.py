@@ -16,21 +16,15 @@ class NN_Model(nn.Module):
         dropout: float,
         in_channels: int = 3, 
         out_channels: int = 3,
-        hidden_size_1: int = 64,
-        hidden_size_2: int = 32,
+        hidden_size_1: int = 60,
     ):
         super().__init__()
 
         self.mlp = nn.Sequential(
             nn.Linear(in_channels * window, hidden_size_1),
-            nn.GELU(),
+            nn.ReLU(),
             nn.Dropout(dropout),
-
-            nn.Linear(hidden_size_1, hidden_size_2),
-            nn.GELU(),
-            nn.Dropout(dropout),
-
-            nn.Linear(hidden_size_2, out_channels * horizon),
+            nn.Linear(hidden_size_1, out_channels * horizon),
         )
 
 
@@ -46,7 +40,7 @@ class LSTM_Model(nn.Module):
         dropout: float,
         in_channels: int = 3, 
         out_channels: int = 3,
-        hidden_size: int = 64,
+        hidden_size: int = 3,
         num_layers: int = 2,
     ):
         super().__init__()
@@ -122,27 +116,28 @@ class TransformerBlock(nn.Module):
         self.norm1 = nn.LayerNorm(embedding_dim, eps=eps)
         self.norm2 = nn.LayerNorm(embedding_dim, eps=eps)
 
-        # Activation function 
-        self.GELU = nn.GELU()
+        self.relu = nn.ReLU()
 
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x):
-        # Attention
-        attention_output = self.self_att(x)
-
-        #  Residual connection + LayerNorm
-        x = self.norm1(x + self.dropout(attention_output))
+        attention_output = self.self_att(self.norm1(x))
+        x = x + self.dropout(attention_output)
 
         # Feed-forward network
-        y = self.linear1(x)
-        y = self.GELU(y)
+        y = self.linear1(self.norm2(x))
+        y = self.relu(y)
         y = self.linear2(y)
+        return x + self.dropout(y)
 
-        # Feed-forward residual + second LayerNorm
-        x = self.norm2(x + self.dropout(y))
 
-        return x
+def _normalize_variate_windows(x, eps: float):
+    """Normalize each variate over its input window and return its statistics."""
+    mean = x.mean(dim=-1, keepdim=True).detach()
+    centered = x - mean
+    std = (centered.var(dim=-1, keepdim=True, unbiased=False) + eps).sqrt()
+    return centered / std, mean, std
+
 
 class iTransformer_Model(nn.Module):
     def __init__(
@@ -153,12 +148,15 @@ class iTransformer_Model(nn.Module):
         in_channels: int = 3, 
         out_channels: int = 3,
         n_trfm_blocks: int = 2,
-        embedding_dim: int = 16,
-        ff_dim: int = 64,
+        embedding_dim: int = 9,
+        ff_dim: int = 12,
         eps: float = 1e-5,
     ):
         super().__init__()
 
+        self.eps = eps
+        self.in_channels = in_channels
+        self.project_per_channel = in_channels == out_channels
         self.token_embedding = nn.Linear(window, embedding_dim)
 
         self.trfm_blocks = nn.ModuleList([
@@ -168,23 +166,30 @@ class iTransformer_Model(nn.Module):
 
         self.encoder_norm = nn.LayerNorm(embedding_dim, eps=eps)
 
-        self.output_head = nn.Linear(
-            in_channels * embedding_dim,
-            out_channels * horizon
-        )
+        if self.project_per_channel:
+            self.output_projection = nn.Linear(embedding_dim, horizon)
+        else:
+            # Auxiliary inputs such as QRC features can lack a corresponding target.
+            self.output_head = nn.Linear(in_channels * embedding_dim, out_channels * horizon)
 
     def forward(self, x):
+        if x.ndim != 3 or x.shape[2] != self.in_channels:
+            raise ValueError(f"x must have shape (batch, window, {self.in_channels})")
+
         x = x.transpose(1, 2)
+        if self.project_per_channel:
+            x, mean, std = _normalize_variate_windows(x, self.eps)
         x = self.token_embedding(x)
 
         for block in self.trfm_blocks:
             x = block(x)
 
         x = self.encoder_norm(x)
-        x = x.flatten(start_dim=1)
-        x = self.output_head(x)
 
-        return x
+        if self.project_per_channel:
+            forecast = self.output_projection(x) * std + mean
+            return forecast.transpose(1, 2).flatten(start_dim=1)
+        return self.output_head(x.flatten(start_dim=1))
 
 
 # #####################
@@ -203,33 +208,20 @@ def angle_encoding(
     for i in range(nqubits):
         qml.RY(np.pi * inputs[..., i], wires=i)
 
-def VQC_strong(
+def qnn_variational_layers(
     nqubits: int,
     theta: list[float],
     reps: int
 ) -> None:
-    """
-    Builds a variational quantum circuit.
-
-    Each layer applies three parameterized rotations to every qubit:
-    Rz -> Ry -> Rz.
-
-    After the rotation block, a circular CNOT entangling layer is applied.
-    """
+    """Apply trainable RZ–RY–RZ rotations and a CNOT ring in each layer."""
     for rep in range(reps):
-        # Rotation block
-        for i in range(nqubits):
-            base = rep * 3 * nqubits
-            qml.RZ(theta[base + i], wires=i)
-            qml.RY(theta[base + nqubits + i], wires=i)
-            qml.RZ(theta[base + 2 * nqubits + i], wires=i)
-        
-        # Entangling block
-        for i in range(nqubits-1):
-            qml.CNOT(wires=[i, i+1])
-        
-        # Circular connection between last and first qubit
-        qml.CNOT(wires=[nqubits-1, 0])
+        offset = rep * 3 * nqubits
+        for wire in range(nqubits):
+            qml.RZ(theta[offset + wire], wires=wire)
+            qml.RY(theta[offset + nqubits + wire], wires=wire)
+            qml.RZ(theta[offset + 2 * nqubits + wire], wires=wire)
+        for wire in range(nqubits):
+            qml.CNOT(wires=[wire, (wire + 1) % nqubits])
 
 
 class QNN_Model(nn.Module):
@@ -255,7 +247,7 @@ class QNN_Model(nn.Module):
 
         def indep_chanel_vqc(inputs, theta):
             angle_encoding(window, inputs)
-            VQC_strong(window, theta, nreps)
+            qnn_variational_layers(window, theta, nreps)
             return qml.expval(qml.Z(0))
 
         indep_chanel_vqc_node = qml.QNode(
@@ -265,7 +257,7 @@ class QNN_Model(nn.Module):
             diff_method="adjoint"
         )
 
-        weights = {"theta": (3 * window * nreps,)} # Strongly entangling layers
+        weights = {"theta": (3 * window * nreps,)}
 
         self.vqc_layers = nn.ModuleList([
             qml.qnn.TorchLayer(indep_chanel_vqc_node, weights)
@@ -274,21 +266,13 @@ class QNN_Model(nn.Module):
 
         input_size = in_channels
         output_size = out_channels * horizon
+        hidden_size = 60
 
         self.mlp = nn.Sequential(
-            nn.Linear(input_size, 2 * input_size),
-            nn.GELU(),
+            nn.Linear(input_size, hidden_size),
+            nn.ReLU(),
             nn.Dropout(dropout),
-
-            nn.Linear(2 * input_size, 3 * input_size),
-            nn.GELU(),
-            nn.Dropout(dropout),
-
-            nn.Linear(3 * input_size, 2 * input_size),
-            nn.GELU(),
-            nn.Dropout(dropout),
-
-            nn.Linear(2* input_size, output_size)
+            nn.Linear(hidden_size, output_size),
         )
 
     def forward(self, x):
@@ -610,7 +594,7 @@ class QuantumSelfAttentionLayer(nn.Module):
                 eps=1e-5,
                 nqubits=3,
                 enc_depth=1,
-                variational_depth=1
+                variational_depth=3
         ):
         super().__init__()
         dev = qml.device("lightning.qubit", wires=nqubits)
@@ -719,25 +703,19 @@ class QuantumTransformerBlock(nn.Module):
             eps=eps
         )
 
-        # Activation function 
-        self.GELU = nn.GELU()
+        self.relu = nn.ReLU()
 
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x):
-        # Attention + residual connection
-        attention_output = self.QSA_layer(x)
-        x = self.norm1(x + self.dropout(attention_output))
-        
+        attention_output = self.QSA_layer(self.norm1(x))
+        x = x + self.dropout(attention_output)
+
         # Feed-forward network
-        y = self.linear1(x)
-        y = self.GELU(y)
+        y = self.linear1(self.norm2(x))
+        y = self.relu(y)
         y = self.linear2(y)
-
-        # Feed-forward residual + second LayerNorm
-        x = self.norm2(x + self.dropout(y))
-
-        return x
+        return x + self.dropout(y)
 
 class iQTransformer_Model(nn.Module):
     def __init__(
@@ -794,24 +772,7 @@ class iQTransformer_Model(nn.Module):
         )
 
     def normalize(self, x):
-        mean = x.mean(
-            dim=2,
-            keepdim=True
-        ).detach()
-
-        x_centered = x - mean
-
-        var = x_centered.var(
-            dim=2,
-            keepdim=True,
-            unbiased=False
-        
-        )
-        std = torch.sqrt(var + self.eps)
-
-        x_normalized = (x - mean) / std
-
-        return x_normalized, mean, std
+        return _normalize_variate_windows(x, self.eps)
 
     def denormalize(self, x, mean, std):
         return x * std + mean

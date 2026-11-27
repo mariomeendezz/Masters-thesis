@@ -90,7 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--output_path", type=Path, required=True,
-        help="Final per-seed result CSV",
+        help="Final per-seed result CSV; predictions go in predictions/ next to the CSV",
     )
     seeds = parser.add_mutually_exclusive_group()
     seeds.add_argument(
@@ -427,7 +427,11 @@ def run_experiment(cli_args: argparse.Namespace) -> pd.DataFrame:
         for name, value in metrics.items():
             if not np.isfinite(value) or value < 0:
                 raise RuntimeError(f"Final evaluation produced invalid {name}")
-        append_seed_result(output_path, seed, metadata, metrics)
+        append_seed_result(
+            output_path, seed, metadata, metrics,
+            y_pred=test_result["y_pred"],
+            target_start=tensors["target_start_test"].numpy(),
+        )
         print(f"Saved seed {seed} | MAE={metrics['test_mae']:.6e} | RMSE={metrics['test_rmse']:.6e}")
 
     results = read_seed_results(output_path, metadata, FINAL_METRIC_COLUMNS)

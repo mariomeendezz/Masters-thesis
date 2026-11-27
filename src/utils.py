@@ -4,6 +4,7 @@ import random
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import torch
 import matplotlib.pyplot as plt
@@ -490,13 +491,39 @@ def read_seed_results(
     return stored
 
 
+def _save_seed_predictions(
+    results_path: Path,
+    seed: int,
+    y_pred: np.ndarray,
+    target_start: np.ndarray,
+) -> None:
+    """Save test forecasts and their first target indices for one seed."""
+    if y_pred.ndim != 3 or target_start.shape != (y_pred.shape[0],):
+        raise ValueError("Expected one target start index per test forecast")
+
+    directory = results_path.parent / "predictions"
+    directory.mkdir(parents=True, exist_ok=True)
+    archive_path = directory / f"{results_path.stem}_seed_{seed}.npz"
+    temporary_file = NamedTemporaryFile(dir=directory, suffix=".tmp", delete=False)
+    temporary_path = Path(temporary_file.name)
+    try:
+        with temporary_file:
+            np.savez_compressed(temporary_file, y_pred=y_pred, target_start=target_start)
+        os.replace(temporary_path, archive_path)
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+
 def append_seed_result(
     path: Path,
     seed: int,
     metadata: dict[str, object],
     metrics: dict[str, object],
+    *,
+    y_pred: np.ndarray,
+    target_start: np.ndarray,
 ) -> None:
-    """Write a completed seed atomically, rejecting duplicates."""
+    """Save predictions before publishing the completed seed in the CSV."""
     stored = read_seed_results(path, metadata, tuple(metrics))
     if seed in stored["seed"].values:
         raise ValueError(f"Seed {seed} is already stored in {path}")
@@ -507,6 +534,7 @@ def append_seed_result(
     temporary = path.with_name(f".{path.name}.tmp")
     try:
         output.to_csv(temporary, index=False)
+        _save_seed_predictions(path, seed, y_pred, target_start)
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
@@ -924,6 +952,7 @@ def create_final_split_tensors(
         "y_train_val": torch.from_numpy(y_all[train_val_mask]).float(),
         "x_test": torch.from_numpy(x_all[test_mask]).float(),
         "y_test": torch.from_numpy(y_all[test_mask]).float(),
+        "target_start_test": torch.from_numpy(target_start[test_mask]),
     }
 
 
