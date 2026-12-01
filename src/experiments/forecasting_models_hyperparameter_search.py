@@ -23,6 +23,7 @@ from models import (
     iQTransformer_Model,
     iTransformer_Model,
 )
+from search_grid import BATCH_SIZE_VALUES, DROPOUT_VALUES, LR_VALUES, SEARCH_CONFIGURATIONS
 from utils import (
     append_hyperparameter_search_to_csv,
     create_split_tensors,
@@ -39,9 +40,6 @@ from utils import (
 
 
 DESCRIPTION = "Search forecasters using dataset observations"
-DROPOUT_VALUES = (0.0, 0.1, 0.2)
-BATCH_SIZE_VALUES = (16, 32, 64)
-LR_VALUES = (5e-4, 1e-3, 5e-3)
 MODELS = {
     "NN": NN_Model,
     "LSTM": LSTM_Model,
@@ -71,6 +69,12 @@ def add_common_arguments(
     general.add_argument("--epochs", type=int, default=150)
     general.add_argument("--patience", type=int, default=20)
     general.add_argument("--model", choices=MODELS, required=True)
+    general.add_argument(
+        "--config-index",
+        type=int,
+        choices=range(len(SEARCH_CONFIGURATIONS)),
+        help="Evaluate one grid configuration with one explicit seed and its own CSV.",
+    )
 
     seeds = general.add_mutually_exclusive_group()
     seeds.add_argument(
@@ -164,6 +168,8 @@ def build_parser() -> argparse.ArgumentParser:
 def validate_args(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
     if min(args.epochs, args.patience) <= 0:
         parser.error("epochs and patience must be positive")
+    if args.config_index is not None and (args.seeds is None or len(args.seeds) != 1):
+        parser.error("--config-index requires exactly one explicit seed in --seeds")
     if args.model == "QNN" and args.window < 2:
         parser.error("QNN requires window >= 2")
     if args.model == "iQTransformer" and args.in_channels != args.out_channels:
@@ -288,8 +294,16 @@ def metadata_for_output(
 
 
 def run_experiment(args: argparse.Namespace) -> pd.DataFrame:
-    dataset, _ = generate_dataset(args)
     output_path = PROJECT_ROOT / args.output_path
+    config_index = getattr(args, "config_index", None)
+    batch_sizes, dropouts, learning_rates = BATCH_SIZE_VALUES, DROPOUT_VALUES, LR_VALUES
+    if config_index is not None:
+        if output_path.exists() and output_path.stat().st_size:
+            raise FileExistsError(f"Configuration output already exists: {output_path}")
+        batch, dropout, lr = SEARCH_CONFIGURATIONS[config_index]
+        batch_sizes, dropouts, learning_rates = (batch,), (dropout,), (lr,)
+
+    dataset, _ = generate_dataset(args)
     metadata = experiment_metadata(args)
     metadata = metadata_for_output(output_path, metadata)
     seeds = args.seeds
@@ -309,9 +323,9 @@ def run_experiment(args: argparse.Namespace) -> pd.DataFrame:
 
         _, results = search_best_training_config(
             split_tensors=tensors,
-            lr_values=LR_VALUES,
-            batch_size_values=BATCH_SIZE_VALUES,
-            dropout_values=DROPOUT_VALUES,
+            lr_values=learning_rates,
+            batch_size_values=batch_sizes,
+            dropout_values=dropouts,
             epochs=args.epochs,
             loss_fn=nn.MSELoss(),
             create_model=create_model,

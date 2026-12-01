@@ -1,6 +1,7 @@
 """Merge the Slurm search outputs for the direct and QRC experiments."""
 
 import argparse
+import sys
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -9,46 +10,63 @@ import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from search_grid import GRID_DIRECTORY, SEARCH_CONFIGURATIONS
+from summarize_hyper_search import RUN_RESULT_COLUMNS
+
+
 CLASSICAL_MODELS = ("NN", "LSTM", "iTransformer")
-SECTIONS = (
-    ("3- Quantum and classical models", CLASSICAL_MODELS + ("QNN", "QLSTM", "iQTransformer")),
-    ("4- QRC as Feature extractor", CLASSICAL_MODELS),
-)
-HYPERPARAMETERS = ["dropout", "batch_size", "lr"]
-N_CONFIGURATIONS = 27
+QUANTUM_MODELS = ("QNN", "QLSTM", "iQTransformer")
+DIRECT_SECTION = "3- Quantum and classical models"
+QRC_SECTION = "4- QRC as Feature extractor"
+HYPERPARAMETERS = ["batch_size", "dropout", "lr"]
+
+
+def load_search_shard(path: Path, model: str, horizon: int, seed: int, configurations: tuple) -> pd.DataFrame:
+    shard = pd.read_csv(path)
+    metadata = {
+        "model": model, "dataset": "mackey_glass", "window": 5,
+        "horizon": horizon, "washout_steps": 150, "seed": seed,
+    }
+    metrics = ["best_epoch", "best_val_loss", "val_mae", "val_rmse"]
+    required = set(metadata) | set(HYPERPARAMETERS) | set(metrics)
+    if (
+        len(shard) != len(configurations)
+        or not required.issubset(shard.columns)
+        or any(not shard[column].eq(value).all() for column, value in metadata.items())
+        or set(shard[HYPERPARAMETERS].itertuples(index=False, name=None)) != set(configurations)
+        or not ((shard[metrics] >= 0) & (shard[metrics] < float("inf"))).all().all()
+        or not (shard["best_epoch"] >= 1).all()
+    ):
+        raise ValueError(f"Incomplete or incompatible search output: {path}")
+    return shard
 
 
 def load_model_shards(base: Path, model: str, horizon: int) -> pd.DataFrame:
-    shards = []
-    expected_grid = None
-    for seed in range(5):
-        path = base / "shards" / model / f"seed_{seed}.csv"
-        shard = pd.read_csv(path)
-        expected_metadata = {
-            "model": model,
-            "dataset": "mackey_glass",
-            "window": 5,
-            "horizon": horizon,
-            "washout_steps": 150,
-            "seed": seed,
-        }
-        required_columns = set(expected_metadata) | set(HYPERPARAMETERS)
-        if (
-            len(shard) != N_CONFIGURATIONS
-            or not required_columns.issubset(shard.columns)
-            or any(not shard[column].eq(value).all() for column, value in expected_metadata.items())
-            or shard.duplicated(HYPERPARAMETERS).any()
-        ):
-            raise ValueError(f"Incomplete or incompatible search output: {path}")
-
-        grid = shard[HYPERPARAMETERS].sort_values(HYPERPARAMETERS).reset_index(drop=True)
-        if not shards:
-            expected_grid = grid
-        elif not shard.columns.equals(shards[0].columns) or not grid.equals(expected_grid):
-            raise ValueError(f"Search columns or hyperparameters differ between seeds: {path}")
-        shards.append(shard)
-
-    return pd.concat(shards, ignore_index=True)
+    if model in QUANTUM_MODELS:
+        shards = [
+            load_search_shard(
+                base / "config_shards" / model / "seed_0" / f"config_{index}.csv",
+                model, horizon, 0, (config,),
+            )
+            for index, config in enumerate(SEARCH_CONFIGURATIONS)
+        ]
+    else:
+        shards = [
+            load_search_shard(
+                base / "shards" / model / f"seed_{seed}.csv",
+                model, horizon, seed, SEARCH_CONFIGURATIONS,
+            )
+            for seed in range(5)
+        ]
+    if any(not shard.columns.equals(shards[0].columns) for shard in shards[1:]):
+        raise ValueError(f"Search columns differ between shards for {model} in {base}")
+    results = pd.concat(shards, ignore_index=True)
+    context = results.columns.difference(RUN_RESULT_COLUMNS | set(HYPERPARAMETERS))
+    if len(results[context].drop_duplicates()) != 1:
+        raise ValueError(f"Search metadata differ between shards for {model} in {base}")
+    return results
 
 
 def save_output(path: Path, content: bytes, previous: bytes | None) -> None:
@@ -66,32 +84,47 @@ def save_output(path: Path, content: bytes, previous: bytes | None) -> None:
         temporary_path.unlink(missing_ok=True)
 
 
+def publish_outputs(outputs: dict[Path, bytes]) -> None:
+    pending = {}
+    for destination, content in outputs.items():
+        previous = destination.read_bytes() if destination.exists() else None
+        is_csv = destination.suffix == ".csv"
+        comparable = previous.replace(b"\r\n", b"\n") if previous and is_csv else previous
+        if comparable == content:
+            print(f"Already consolidated: {destination}")
+            continue
+        if previous and (not is_csv or (previous.strip() and not pd.read_csv(BytesIO(previous)).empty)):
+            raise FileExistsError(f"Output already contains other results: {destination}")
+        pending[destination] = (content, previous)
+
+    for destination, (content, previous) in pending.items():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        save_output(destination, content, previous)
+        print(f"Saved: {destination}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("horizon", type=int, choices=(10, 20))
+    parser.add_argument("--group", choices=("all", "classical", "quantum"), default="all")
     args = parser.parse_args()
 
+    sections = []
+    if args.group != "quantum":
+        sections.extend(((DIRECT_SECTION, CLASSICAL_MODELS), (QRC_SECTION, CLASSICAL_MODELS)))
+    if args.group != "classical":
+        sections.append((DIRECT_SECTION, QUANTUM_MODELS))
+
     outputs = {}
-    for section, models in SECTIONS:
+    for section, models in sections:
         base = (
             PROJECT_ROOT / "results" / section
-            / f"horizon_{args.horizon}" / "hyperparameters_search"
+            / f"horizon_{args.horizon}" / "hyperparameters_search" / GRID_DIRECTORY
         )
         for model in models:
-            destination = base / f"{model}.csv"
             results = load_model_shards(base, model, args.horizon)
-            content = results.to_csv(index=False, lineterminator="\n").encode("utf-8")
-            previous = destination.read_bytes() if destination.exists() else None
-            if previous is not None and previous.replace(b"\r\n", b"\n") == content:
-                print(f"Already consolidated: {destination}")
-                continue
-            if previous and previous.strip() and not pd.read_csv(BytesIO(previous)).empty:
-                raise FileExistsError(f"Search CSV already contains other results: {destination}")
-            outputs[destination] = (content, previous, len(results))
-
-    for destination, (content, previous, n_rows) in outputs.items():
-        save_output(destination, content, previous)
-        print(f"Saved {n_rows} rows to {destination}")
+            outputs[base / f"{model}.csv"] = results.to_csv(index=False, lineterminator="\n").encode("utf-8")
+    publish_outputs(outputs)
 
 
 if __name__ == "__main__":

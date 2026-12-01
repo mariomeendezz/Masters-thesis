@@ -25,6 +25,7 @@ from models import (
     iTransformer_Model,
 )
 from quantum_reservoir import HamiltonianConfig, QuantumReservoir
+from search_grid import BATCH_SIZE_VALUES, DROPOUT_VALUES, LR_VALUES
 from utils import (
     append_hyperparameter_search_to_csv,
     create_split_tensors,
@@ -41,9 +42,6 @@ from utils import (
 
 
 DESCRIPTION = "Search forecasters using standardized QRC features"
-DROPOUT_VALUES = (0.0, 0.1, 0.2)
-BATCH_SIZE_VALUES = (16, 32, 64)
-LR_VALUES = (5e-4, 1e-3, 5e-3)
 MODELS = {
     "NN": NN_Model,
     "LSTM": LSTM_Model,
