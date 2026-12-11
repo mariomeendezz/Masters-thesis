@@ -27,7 +27,7 @@ if [[ "$(python src/search_grid.py)" != "$configurations" ]]; then
     exit 2
 fi
 
-base="results/3- Quantum and classical models/horizon_${horizon}/hyperparameters_search/grid_$configurations"
+base="results/2- Quantum and classical models/horizon_${horizon}/hyperparameters_search"
 output_path="$base/config_shards/$model/seed_0/config_$config_index.csv"
 if [[ -s "$output_path" ]]; then
     echo "Search output already exists: $output_path"

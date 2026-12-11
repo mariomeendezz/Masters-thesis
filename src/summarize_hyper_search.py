@@ -10,7 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SEARCH_DIR = (
     PROJECT_ROOT
     / "results"
-    / "3- Quantum and classical models"
+    / "2- Quantum and classical models"
     / "horizon_10"
     / "hyperparameters_search"
 )

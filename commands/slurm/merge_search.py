@@ -12,7 +12,7 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from search_grid import GRID_DIRECTORY, SEARCH_CONFIGURATIONS
+from search_grid import SEARCH_CONFIGURATIONS
 from summarize_hyper_search import RUN_RESULT_COLUMNS
 
 
@@ -20,8 +20,8 @@ CLASSICAL_MODELS = ("NN", "LSTM", "iTransformer")
 RAW_JOINT_MODEL = "iTransformerRawJoint"
 QUANTUM_MODELS = ("QNN", "QLSTM", "iQTransformer")
 QUANTUM_SEARCH_SEEDS = (0, 25, 26)
-DIRECT_SECTION = "3- Quantum and classical models"
-QRC_SECTION = "4- QRC as Feature extractor"
+DIRECT_SECTION = "2- Quantum and classical models"
+QRC_SECTION = "3- QRC as Feature extractor"
 HYPERPARAMETERS = ["batch_size", "dropout", "lr"]
 
 
@@ -124,7 +124,7 @@ def main() -> None:
     for section, models in sections:
         base = (
             PROJECT_ROOT / "results" / section
-            / f"horizon_{args.horizon}" / "hyperparameters_search" / GRID_DIRECTORY
+            / f"horizon_{args.horizon}" / "hyperparameters_search"
         )
         for model in models:
             results = load_model_shards(base, model, args.horizon)

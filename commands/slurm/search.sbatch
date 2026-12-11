@@ -16,15 +16,15 @@ mode="${3:-direct}"
 case "$mode:$model" in
     direct:iTransformerRawJoint)
         experiment="src/experiments/forecasting_models_hyperparameter_search.py"
-        section="4- QRC as Feature extractor"
+        section="3- QRC as Feature extractor"
         ;;
     direct:NN|direct:LSTM|direct:iTransformer)
         experiment="src/experiments/forecasting_models_hyperparameter_search.py"
-        section="3- Quantum and classical models"
+        section="2- Quantum and classical models"
         ;;
     qrc:NN|qrc:LSTM|qrc:iTransformer)
         experiment="src/experiments/qrc_hybrid_hyperparameter_search.py"
-        section="4- QRC as Feature extractor"
+        section="3- QRC as Feature extractor"
         ;;
     direct:QNN|direct:QLSTM|direct:iQTransformer)
         echo "Use commands/slurm/submit_search.sh quantum for configurations of quantum models" >&2
@@ -45,8 +45,7 @@ source .venv/bin/activate
 export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-1}"
 
 seed="${SLURM_ARRAY_TASK_ID:?Submit this script as a Slurm array}"
-configurations=$(python src/search_grid.py)
-base="results/$section/horizon_${horizon}/hyperparameters_search/grid_$configurations"
+base="results/$section/horizon_${horizon}/hyperparameters_search"
 output_path="$base/shards/$model/seed_${seed}.csv"
 
 if [[ -s "$output_path" ]]; then

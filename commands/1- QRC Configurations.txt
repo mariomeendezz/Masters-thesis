@@ -1,0 +1,73 @@
+# All QRC configurations use 20 seeds: 0-19.
+
+# ########################
+# Amplitude
+# ########################
+
+# Total qubits = 4, memory qubits = 1
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables Z --inject_mode amplitude --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables full --inject_mode amplitude --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables local_zz --inject_mode amplitude --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables local_pairs --inject_mode amplitude --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+
+# Total qubits = 5, memory qubits = 2
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables Z --inject_mode amplitude --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables full --inject_mode amplitude --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables local_zz --inject_mode amplitude --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables local_pairs --inject_mode amplitude --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+
+# Total qubits = 6, memory qubits = 3
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables Z --inject_mode amplitude --n_qubits 6 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables full --inject_mode amplitude --n_qubits 6 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables local_zz --inject_mode amplitude --n_qubits 6 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/amplitude.csv" --observables local_pairs --inject_mode amplitude --n_qubits 6 --window 5 --horizon 10 --n_seeds 20
+
+# ########################
+# Phase
+# ########################
+
+# Total qubits = 3, memory qubits = 1
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables Z --inject_mode phase --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables full --inject_mode phase --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables local_zz --inject_mode phase --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables local_pairs --inject_mode phase --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+
+# Total qubits = 4, memory qubits = 2
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables Z --inject_mode phase --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables full --inject_mode phase --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables local_zz --inject_mode phase --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables local_pairs --inject_mode phase --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+
+# Total qubits = 5, memory qubits = 3
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables Z --inject_mode phase --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables full --inject_mode phase --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables local_zz --inject_mode phase --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/phase.csv" --observables local_pairs --inject_mode phase --n_qubits 5 --window 5 --horizon 10 --n_seeds 20
+
+# ########################
+# Bloch
+# ########################
+
+# Total qubits = 2, memory qubits = 1
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables Z --inject_mode bloch --n_qubits 2 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables full --inject_mode bloch --n_qubits 2 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables local_zz --inject_mode bloch --n_qubits 2 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables local_pairs --inject_mode bloch --n_qubits 2 --window 5 --horizon 10 --n_seeds 20
+
+# Total qubits = 3, memory qubits = 2
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables Z --inject_mode bloch --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables full --inject_mode bloch --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables local_zz --inject_mode bloch --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables local_pairs --inject_mode bloch --n_qubits 3 --window 5 --horizon 10 --n_seeds 20
+
+# Total qubits = 4, memory qubits = 3
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables Z --inject_mode bloch --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables full --inject_mode bloch --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables local_zz --inject_mode bloch --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/bloch.csv" --observables local_pairs --inject_mode bloch --n_qubits 4 --window 5 --horizon 10 --n_seeds 20
+
+# ########################
+# Final QRC configuration, horizon 20
+# ########################
+
+python src/experiments/qrc_experiments.py mackey-glass --output_path "results/1- QRC Configurations/horizon_20.csv" --observables Z --inject_mode amplitude --n_qubits 4 --window 5 --horizon 20 --n_seeds 20

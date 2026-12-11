@@ -9,7 +9,6 @@ import pandas as pd
 from merge_search import (
     CLASSICAL_MODELS,
     DIRECT_SECTION,
-    GRID_DIRECTORY,
     PROJECT_ROOT,
     QRC_SECTION,
     QUANTUM_MODELS,
@@ -71,7 +70,7 @@ def main() -> None:
         seeds = range(5, 25)
     outputs = {}
     for section, models in sections:
-        base = PROJECT_ROOT / "results" / section / f"horizon_{args.horizon}" / "final_results" / GRID_DIRECTORY
+        base = PROJECT_ROOT / "results" / section / f"horizon_{args.horizon}" / "final_results"
         for model in models:
             outputs.update(collect_model(base, model, args.horizon, seeds))
     publish_outputs(outputs)
