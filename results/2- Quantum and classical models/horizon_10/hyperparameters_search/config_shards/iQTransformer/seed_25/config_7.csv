@@ -1,0 +1,2 @@
+seed,model,window,horizon,dataset,n_points,train_end,val_end,h,delay,coupling,beta,gamma,power,sigma,rho,stride,in_channels,repeat_first_channel,out_channels,scale,epochs,patience,washout_steps,dropout,batch_size,lr,best_epoch,best_val_loss,val_mae,val_rmse,trainable_parameters,execution_time_seconds
+25,iQTransformer,5,10,mackey_glass,8000,6000,7000,0.1,25,0.025,0.2,0.1,10.0,,,10,3,False,3,True,150,20,150,0.1,64,0.005,127,0.0045074635734133174,0.038802107199249626,0.06713764627198983,808,75694.65930604283
