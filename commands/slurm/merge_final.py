@@ -13,6 +13,7 @@ from merge_search import (
     PROJECT_ROOT,
     QRC_SECTION,
     QUANTUM_MODELS,
+    RAW_JOINT_MODEL,
     publish_outputs,
 )
 from summarize_results import summarize_results
@@ -56,12 +57,15 @@ def collect_model(base: Path, model: str, horizon: int, seeds: range) -> dict[Pa
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("horizon", type=int, choices=(10, 20))
-    parser.add_argument("--group", choices=("classical", "quantum"), required=True)
+    parser.add_argument("--group", choices=("classical", "quantum", "raw-joint"), required=True)
     args = parser.parse_args()
 
     if args.group == "quantum":
         sections = ((DIRECT_SECTION, QUANTUM_MODELS),)
-        seeds = range(1, 6)
+        seeds = range(1, 8)
+    elif args.group == "raw-joint":
+        sections = ((QRC_SECTION, (RAW_JOINT_MODEL,)),)
+        seeds = range(5, 25)
     else:
         sections = ((DIRECT_SECTION, CLASSICAL_MODELS), (QRC_SECTION, CLASSICAL_MODELS))
         seeds = range(5, 25)

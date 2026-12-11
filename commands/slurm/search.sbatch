@@ -14,6 +14,10 @@ model="$1"
 horizon="$2"
 mode="${3:-direct}"
 case "$mode:$model" in
+    direct:iTransformerRawJoint)
+        experiment="src/experiments/forecasting_models_hyperparameter_search.py"
+        section="4- QRC as Feature extractor"
+        ;;
     direct:NN|direct:LSTM|direct:iTransformer)
         experiment="src/experiments/forecasting_models_hyperparameter_search.py"
         section="3- Quantum and classical models"

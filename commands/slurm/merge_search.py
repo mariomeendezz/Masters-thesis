@@ -17,7 +17,9 @@ from summarize_hyper_search import RUN_RESULT_COLUMNS
 
 
 CLASSICAL_MODELS = ("NN", "LSTM", "iTransformer")
+RAW_JOINT_MODEL = "iTransformerRawJoint"
 QUANTUM_MODELS = ("QNN", "QLSTM", "iQTransformer")
+QUANTUM_SEARCH_SEEDS = (0, 25, 26)
 DIRECT_SECTION = "3- Quantum and classical models"
 QRC_SECTION = "4- QRC as Feature extractor"
 HYPERPARAMETERS = ["batch_size", "dropout", "lr"]
@@ -47,9 +49,10 @@ def load_model_shards(base: Path, model: str, horizon: int) -> pd.DataFrame:
     if model in QUANTUM_MODELS:
         shards = [
             load_search_shard(
-                base / "config_shards" / model / "seed_0" / f"config_{index}.csv",
-                model, horizon, 0, (config,),
+                base / "config_shards" / model / f"seed_{seed}" / f"config_{index}.csv",
+                model, horizon, seed, (config,),
             )
+            for seed in QUANTUM_SEARCH_SEEDS
             for index, config in enumerate(SEARCH_CONFIGURATIONS)
         ]
     else:
@@ -106,14 +109,16 @@ def publish_outputs(outputs: dict[Path, bytes]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("horizon", type=int, choices=(10, 20))
-    parser.add_argument("--group", choices=("all", "classical", "quantum"), default="all")
+    parser.add_argument("--group", choices=("all", "classical", "quantum", "raw-joint"), default="all")
     args = parser.parse_args()
 
     sections = []
-    if args.group != "quantum":
+    if args.group in ("all", "classical"):
         sections.extend(((DIRECT_SECTION, CLASSICAL_MODELS), (QRC_SECTION, CLASSICAL_MODELS)))
-    if args.group != "classical":
+    if args.group in ("all", "quantum"):
         sections.append((DIRECT_SECTION, QUANTUM_MODELS))
+    if args.group == "raw-joint":
+        sections.append((QRC_SECTION, (RAW_JOINT_MODEL,)))
 
     outputs = {}
     for section, models in sections:

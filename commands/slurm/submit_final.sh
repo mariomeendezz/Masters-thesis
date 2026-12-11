@@ -23,7 +23,7 @@ mkdir -p logs/slurm
 for horizon in "$@"; do
     if [[ "$group" == quantum ]]; then
         for model in QLSTM QNN iQTransformer; do
-            sbatch --array=1-5 --job-name="final-${model}-H${horizon}" \
+            sbatch --array=1-7 --job-name="final-${model}-H${horizon}" \
                 "$batch_script" "$model" "$horizon" direct
         done
     else
