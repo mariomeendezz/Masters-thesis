@@ -151,12 +151,16 @@ class iTransformer_Model(nn.Module):
         embedding_dim: int = 9,
         ff_dim: int = 12,
         eps: float = 1e-5,
+        joint_head: bool = False,
     ):
         super().__init__()
 
         self.eps = eps
         self.in_channels = in_channels
-        self.project_per_channel = in_channels == out_channels
+        self.out_channels = out_channels
+        self.horizon = horizon
+        self.normalize_per_variate = in_channels == out_channels
+        self.project_per_channel = self.normalize_per_variate and not joint_head
         self.token_embedding = nn.Linear(window, embedding_dim)
 
         self.trfm_blocks = nn.ModuleList([
@@ -169,7 +173,7 @@ class iTransformer_Model(nn.Module):
         if self.project_per_channel:
             self.output_projection = nn.Linear(embedding_dim, horizon)
         else:
-            # Auxiliary inputs such as QRC features can lack a corresponding target.
+            # Joint readout from all variate tokens.
             self.output_head = nn.Linear(in_channels * embedding_dim, out_channels * horizon)
 
     def forward(self, x):
@@ -177,7 +181,7 @@ class iTransformer_Model(nn.Module):
             raise ValueError(f"x must have shape (batch, window, {self.in_channels})")
 
         x = x.transpose(1, 2)
-        if self.project_per_channel:
+        if self.normalize_per_variate:
             x, mean, std = _normalize_variate_windows(x, self.eps)
         x = self.token_embedding(x)
 
@@ -189,7 +193,13 @@ class iTransformer_Model(nn.Module):
         if self.project_per_channel:
             forecast = self.output_projection(x) * std + mean
             return forecast.transpose(1, 2).flatten(start_dim=1)
-        return self.output_head(x.flatten(start_dim=1))
+
+        forecast = self.output_head(x.flatten(start_dim=1))
+        if self.normalize_per_variate:
+            forecast = forecast.reshape(x.shape[0], self.horizon, self.out_channels)
+            forecast = forecast * std.transpose(1, 2) + mean.transpose(1, 2)
+            forecast = forecast.flatten(start_dim=1)
+        return forecast
 
 
 # #####################

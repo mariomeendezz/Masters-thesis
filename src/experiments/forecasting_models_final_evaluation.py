@@ -4,6 +4,7 @@ import argparse
 import json
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +53,7 @@ MODELS = {
     "NN": NN_Model,
     "LSTM": LSTM_Model,
     "iTransformer": iTransformer_Model,
+    "iTransformerRawJoint": partial(iTransformer_Model, joint_head=True),
     "QNN": QNN_Model,
     "QLSTM": QLSTM_Model,
     "iQTransformer": iQTransformer_Model,
@@ -153,8 +155,8 @@ def build_experiment_args(config: dict[str, object]) -> argparse.Namespace:
     validate_forecast_context(args)
     if args.model == "QNN" and args.window < 2:
         raise ValueError("QNN requires window >= 2")
-    if args.model == "iQTransformer" and args.in_channels != args.out_channels:
-        raise ValueError("iQTransformer requires model input channels == out_channels")
+    if args.model in {"iTransformerRawJoint", "iQTransformer"} and args.in_channels != args.out_channels:
+        raise ValueError(f"{args.model} requires model input channels == out_channels")
 
     args.dropout = float_value(config, "dropout", minimum=0.0)
     args.batch_size = integer_value(config, "batch_size")
@@ -217,7 +219,7 @@ def build_model(args: argparse.Namespace, in_channels: int, dropout: float) -> n
         "out_channels": args.out_channels,
         "dropout": dropout,
     }
-    if args.model in {"NN", "iTransformer", "QNN", "iQTransformer"}:
+    if args.model in {"NN", "iTransformer", "iTransformerRawJoint", "QNN", "iQTransformer"}:
         options["window"] = args.window
     return MODELS[args.model](**options)
 

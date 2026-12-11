@@ -110,7 +110,7 @@ def validate_metric(
 
 
 def summarize_results(results: pd.DataFrame) -> pd.DataFrame:
-    """Return one row per model with final metrics averaged across seeds."""
+    """Return per-model means and sample standard deviations across seeds."""
     missing_columns = REQUIRED_COLUMNS - set(results.columns)
     if missing_columns:
         raise ValueError(
@@ -159,12 +159,14 @@ def summarize_results(results: pd.DataFrame) -> pd.DataFrame:
         for column in metric_columns:
             values = validate_metric(group, column, model)
             record[f"mean_{column}"] = float(values.mean())
+            record[f"std_{column}"] = float(values.std(ddof=1))
         records.append(record)
 
     output_columns = [
         *metadata_columns,
         "n_seeds",
         *(f"mean_{column}" for column in metric_columns),
+        *(f"std_{column}" for column in metric_columns),
     ]
     return pd.DataFrame.from_records(records, columns=output_columns)
 
@@ -182,7 +184,7 @@ def summarize_directory(results_dir: Path) -> Path:
     output_path = results_dir / OUTPUT_FILENAME
     temporary_path = output_path.with_name(f".{output_path.name}.tmp")
     try:
-        summary.to_csv(temporary_path, index=False)
+        summary.to_csv(temporary_path, index=False, lineterminator="\n")
         os.replace(temporary_path, output_path)
     finally:
         if temporary_path.exists():
@@ -193,8 +195,8 @@ def summarize_directory(results_dir: Path) -> Path:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
-            "Average final MAE, RMSE, loss and execution time across seeds "
-            "for every model in a directory."
+            "Compute the mean and sample standard deviation of final MAE, RMSE, "
+            "loss and execution time across seeds for every model in a directory."
         )
     )
     parser.add_argument(
